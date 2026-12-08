@@ -1,31 +1,16 @@
-/*
- * SIMULADOR DE CARGAS ELÉCTRICAS
- * Código organizado por bloques: estado, ecuaciones, formularios, Canvas,
- * cálculos, interacción del ratón, dinámica de la carga objetivo y animaciones.
- *
- * Nota del modelo dinámico: al iniciar el movimiento solo se desplaza la carga
- * elegida como objetivo. Las demás se mantienen fijas como fuentes del campo.
- * Se usa la segunda ley de Newton con la masa configurable. Las cargas pueden
- * acercarse sin una distancia mínima; solo se evita la coincidencia exacta de posiciones.
- */
 (() => {
   'use strict';
 
-  // ---------------------------------------------------------------------------
   // 1. Constantes, estado inicial y referencias a los elementos de la interfaz
-  // ---------------------------------------------------------------------------
   const K_COULOMB = 8.99e9;
   const U_CARGA = { C: 1, mC: 1e-3, uC: 1e-6, nC: 1e-9, pC: 1e-12 };
   const U_DIST = { m: 1, cm: 1e-2, mm: 1e-3 };
-  // No existe una distancia mínima entre cargas: solo se valida la coincidencia exacta.
-  // El pequeño desplazamiento numérico se usa exclusivamente si dos coordenadas son idénticas.
-  // Límites numéricos para mantener estable la integración de movimiento en pantalla.
+  
   const ACEL_MAX = 8;       // m/s², límite de seguridad de la simulación visual.
   const VELOC_MAX = 2.5;    // m/s, evita saltos grandes entre fotogramas.
   const ROZAMIENTO = 0.35;  // amortiguamiento suave para facilitar que el movimiento se estabilice.
   const $ = (id) => document.getElementById(id);
 
-  // El tema elegido se conserva entre aperturas del simulador.
   let temaActual = 'light';
   try { temaActual = localStorage.getItem('laboratorio-tema') === 'dark' ? 'dark' : 'light'; } catch (_) {}
   document.documentElement.dataset.theme = temaActual;
@@ -46,7 +31,6 @@
     { nombre: 'P3', x: 2, y: 0 }
   ];
 
-  // La vista se expresa en píxeles por metro y desplazamiento respecto al centro.
   const vista = { zoom: 70, offsetX: 0, offsetY: 0 };
   const canvas = $('plano');
   const ctx = canvas.getContext('2d');
@@ -69,11 +53,8 @@
   let ultimoRefrescoPanel = 0;
   let objetivoMovimientoId = null;
 
-  // ---------------------------------------------------------------------------
-  // 2. Conversiones y funciones físicas solicitadas
-  // ---------------------------------------------------------------------------
+  // 2. Conversiones y funciones físicas
 
-  /** Convierte una magnitud a unidades SI: coulombs o metros. */
   function conv_unid_base(val, unid) {
     const factor = U_CARGA[unid] ?? U_DIST[unid];
     if (!Number.isFinite(Number(val)) || factor === undefined) return NaN;
@@ -85,13 +66,11 @@
     return Math.hypot(p2.x - p1.x, (modo === '1D' ? 0 : p2.y - p1.y));
   }
 
-  /** Magnitud de la fuerza eléctrica de Coulomb en newtons. */
   function calc_fuerz_coul(q1, q2, r) {
     if (!(r > 0)) return Infinity;
     return K_COULOMB * Math.abs(q1 * q2) / (r * r);
   }
 
-  /** Vector de campo eléctrico producido por q en pos_p, en N/C. */
   function calc_camp_elec(q, pos_q, pos_p) {
     const dx = pos_p.x - pos_q.x;
     const dy = modo === '1D' ? 0 : pos_p.y - pos_q.y;
@@ -102,28 +81,20 @@
     return { ex: factor * dx, ey: factor * dy, magnitud: K_COULOMB * Math.abs(q) / r2, r };
   }
 
-  /** Suma las componentes x e y de una lista de vectores. */
   function sum_vect_2d(lista_vect) {
     return lista_vect.reduce((s, v) => ({ x: s.x + (v.x ?? 0), y: s.y + (v.y ?? 0) }), { x: 0, y: 0 });
   }
 
-  /**
-   * Comprueba que una posición no sea exactamente igual a la de otra carga.
-   * No impone radio ni distancia de seguridad: las cargas pueden estar tan cerca
-   * como permita la precisión numérica, tanto al editar como al arrastrar.
-   */
   function val_pos_valida(lista_cargas, pos_nueva, idExcluir = null) {
     return !lista_cargas.some(c => c.id !== idExcluir &&
       c.x === pos_nueva.x && (modo === '1D' || c.y === pos_nueva.y));
   }
 
-  /** Desplazamiento diminuto usado únicamente para deshacer una coincidencia exacta. */
   function siguientePosicionX(valor) {
     const paso = Math.max(Number.EPSILON * Math.max(1, Math.abs(valor)) * 4, 1e-12);
     return valor + paso;
   }
 
-  /** Calcula la fuerza vectorial que cada carga fuente ejerce sobre la objetivo. */
   function calc_fuerza_vector(fuente, destino) {
     const dx = destino.x - fuente.x;
     const dy = modo === '1D' ? 0 : destino.y - fuente.y;
@@ -323,7 +294,6 @@
   }
 
   function actualizarBotonMovimiento() {
-    // Un solo botón gobierna el movimiento en la dimensión que esté seleccionada.
     const boton = $('iniciarSimulacion');
     if (boton) {
       boton.textContent = movimientoActivo ? 'Ⅱ' : '▶';
@@ -334,7 +304,6 @@
     $('estadoMovimiento').textContent = movimientoActivo ? 'En movimiento' : 'Detenido';
   }
 
-  /** Inicia o detiene el movimiento de la carga objetivo seleccionada. */
   function alternarMovimiento() {
     if (movimientoActivo) {
       detenerMovimiento();
@@ -358,7 +327,6 @@
     objetivoMovimientoId = objetivoId;
     ultimoTiempoFisica = 0;
 
-    // El movimiento utiliza el mismo ciclo de animación que el flujo del campo y los vectores.
     if (!animActivo) {
       animActivo = true;
       actualizarBotonAnimacion();
@@ -514,19 +482,16 @@
     };
   }
 
-  /** Lee una variable CSS para que Canvas siga el tema claro/oscuro. */
   function colorTema(nombre, respaldo) {
     return getComputedStyle(document.documentElement).getPropertyValue(nombre).trim() || respaldo;
   }
 
-  /** Dibuja una cuadrícula cartesiana cuadrada, los ejes y las marcas graduadas. */
   function dib_ejes_malla(contexto, zoom, offset) {
     const w = anchoCanvas, h = altoCanvas;
     contexto.clearRect(0, 0, w, h);
     contexto.fillStyle = colorTema('--canvas-bg', '#ffffff');
     contexto.fillRect(0, 0, w, h);
 
-    // El paso principal cambia con el zoom para conservar marcas legibles.
     const pasos = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100];
     let paso = 1;
     for (const p of pasos) {
@@ -622,11 +587,6 @@
     return { x: ex, y: ey };
   }
 
-  /**
-   * En 1D muestra sobre el eje X pequeñas flechas que siguen el sentido local
-   * del campo resultante. Así también hay una representación del campo detrás
-   * de las cargas cuando el modelo está restringido a una dimensión.
-   */
   function dib_line_camp_1d(contexto, lista_cargas) {
     const y = altoCanvas / 2 + vista.offsetY;
     const color = colorTema('--field-line', '#1a73e8');
@@ -658,11 +618,6 @@
     contexto.restore();
   }
 
-  /**
-   * Traza líneas integradas del campo eléctrico y anima partículas que fluyen
-   * desde las cargas positivas. Las rutas se almacenan en caché para evitar
-   * recalcular la integración física en cada fotograma. En 1D usa flechas sobre X.
-   */
   function dib_line_camp(contexto, lista_cargas) {
     if (modo === '1D') {
       dib_line_camp_1d(contexto, lista_cargas);
@@ -725,7 +680,6 @@
     contexto.strokeStyle = colorTema('--field-line', '#1a73e8');
     contexto.fillStyle = colorTema('--field-line', '#1a73e8');
     cacheRutasCampo.rutas.forEach(ruta => {
-      // Halo tenue para que las trayectorias se distingan de la cuadrícula.
       contexto.globalAlpha = .16;
       contexto.lineWidth = 4;
       contexto.setLineDash([]);
@@ -920,9 +874,7 @@
     dib_carg_elem(ctx, cargas);
   }
 
-  // ---------------------------------------------------------------------------
   // 6. Tablas y tarjetas de resultados
-  // ---------------------------------------------------------------------------
   function dibujarResultados() {
     const mensaje = validarEstado();
     const avisoResultados = $('avisosResultados');
@@ -1010,9 +962,7 @@
     return html + '</tbody></table>';
   }
 
-  // ---------------------------------------------------------------------------
   // 7. Interacción directa: drag de cargas, pan del lienzo y zoom con rueda
-  // ---------------------------------------------------------------------------
   function obtenerPuntero(evento) {
     const rect = canvas.getBoundingClientRect();
     return { x: evento.clientX - rect.left, y: evento.clientY - rect.top };
@@ -1031,7 +981,7 @@
     if (event.type === 'pointerdown') {
       const p = obtenerPuntero(event);
       const carga = cargaEnPunto(p);
-      // Tocar/clicar una carga la convierte inmediatamente en el objetivo de la fuerza neta.
+      // Tocar una carga la convierte inmediatamente en el objetivo de la fuerza neta.
       if (carga) seleccionarCargaObjetivo(carga.id);
       gesto = carga
         ? { tipo: 'carga', id: carga.id, puntero: p, inicio: { x: carga.x, y: carga.y } }
@@ -1087,9 +1037,7 @@
     dibujarResultados();
   }
 
-  // ---------------------------------------------------------------------------
   // 8. Eventos generales de controles y cambios de configuración
-  // ---------------------------------------------------------------------------
   function cambiarModo(nuevoModo) {
     if (nuevoModo === modo) return;
     if (movimientoActivo) detenerMovimiento();
@@ -1152,10 +1100,7 @@
     ocultarAviso('avisoCargas');
   }
 
-
-  // ---------------------------------------------------------------------------
   // 8. Tema visual y control de las animaciones del campo y de los vectores
-  // ---------------------------------------------------------------------------
   function actualizarBotonTema() {
     const boton = $('toggleTema');
     const oscuro = temaActual === 'dark';
@@ -1207,7 +1152,6 @@
   }
 
 
-  // Un único control Play/Pause inicia la dinámica según el modo 1D o 2D seleccionado.
   $('iniciarSimulacion').addEventListener('click', alternarMovimiento);
 
   $('toggleTema').addEventListener('click', cambiarTema);
