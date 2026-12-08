@@ -1,1 +1,0 @@
-# Simulador-de-cargas-el-ctricas
