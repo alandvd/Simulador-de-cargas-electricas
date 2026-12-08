@@ -1,6 +1,6 @@
 # Simulador de Cargas Eléctricas y Campo Eléctrico
 
-**Materia:** Física y Electromagnetismo — Proyecto Final  
+**Materia:** Mecánica y Electromagnetismo  
 **Integrante:** Alan David Pérez Germán  
 **Grupo:** 2CV2  
 
