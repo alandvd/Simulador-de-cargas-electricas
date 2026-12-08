@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f8f9fa" />
+  <title>Laboratorio de cargas eléctricas</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <div>
+        <h1>Laboratorio de cargas eléctricas</h1>
+        <p>Ley de Coulomb · Superposición · Campo eléctrico</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="toggleTema" type="button" aria-pressed="false" title="Cambiar tema">🌙 Modo oscuro</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Panel izquierdo: tres menús independientes para organizar los controles. -->
+    <aside class="sidebar" aria-label="Controles del laboratorio">
+      <!-- Selector de dimensión: permanece visible independientemente del menú seleccionado. -->
+      <section class="panel dimension-panel" aria-label="Dimensión del modelo">
+        <div class="panel-head"><h2>Dimensión del modelo</h2><span class="eyebrow">Espacio</span></div>
+        <div class="mode-switch mode-switch-wide" role="group" aria-label="Dimensión del modelo">
+          <button class="mode-btn active" id="modo1d" type="button" aria-pressed="true">1D · Eje X</button>
+          <button class="mode-btn" id="modo2d" type="button" aria-pressed="false">2D · Plano XY</button>
+        </div>
+        <p class="small-note">El selector permanece visible. 1D restringe las cargas al eje X; 2D habilita el plano XY.</p>
+      </section>
+
+      <!-- Los tres menús agrupan las entradas, la selección de objetivo y puntos, y los resultados. -->
+      <nav class="menu-tabs" role="tablist" aria-label="Secciones del laboratorio">
+        <button class="menu-tab active" id="menuCargas" type="button" role="tab" aria-selected="true" aria-controls="panelCargas">Cargas</button>
+        <button class="menu-tab" id="menuObjetivo" type="button" role="tab" aria-selected="false" aria-controls="panelObjetivo">Objetivo y puntos</button>
+        <button class="menu-tab" id="menuResultados" type="button" role="tab" aria-selected="false" aria-controls="panelResultados">Resultados</button>
+      </nav>
+
+      <!-- MENÚ 1: unidades y edición de todas las cargas puntuales. -->
+      <section class="menu-panel active" id="panelCargas" role="tabpanel" aria-labelledby="menuCargas">
+        <section class="panel">
+          <div class="panel-head"><h2>Unidades de entrada</h2><span class="eyebrow">Sistema SI</span></div>
+          <div class="units-grid">
+            <div class="field">
+              <label for="unidadCarga">Unidad de carga</label>
+              <select id="unidadCarga">
+                <option value="C">Coulomb · C</option>
+                <option value="mC">milicoulomb · mC</option>
+                <option value="uC" selected>microcoulomb · µC</option>
+                <option value="nC">nanocoulomb · nC</option>
+                <option value="pC">picocoulomb · pC</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="unidadDist">Unidad de distancia</label>
+              <select id="unidadDist">
+                <option value="m" selected>metro · m</option>
+                <option value="cm">centímetro · cm</option>
+                <option value="mm">milímetro · mm</option>
+              </select>
+            </div>
+          </div>
+          <p class="small-note">Los valores introducidos se convierten internamente a coulombs y metros.</p>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Cargas puntuales</h2>
+            <div class="panel-head-actions">
+              <span class="eyebrow" id="contadorCargas">3 cargas</span>
+              <button class="btn primary btn-compact" id="agregarCarga" type="button">＋ Agregar</button>
+            </div>
+          </div>
+          <div id="avisoCargas" class="notice"></div>
+          <div id="listaCargas" class="charge-list"></div>
+          <p class="small-note">Escribe una carga con signo positivo o negativo. También puedes arrastrar cada círculo en el plano.</p>
+        </section>
+        <div class="sidebar-footer">Constante de Coulomb: k = 8.99 × 10⁹ N·m²/C²</div>
+      </section>
+
+      <!-- MENÚ 2: carga objetivo, simulación de movimiento y los tres puntos de prueba. -->
+      <section class="menu-panel" id="panelObjetivo" role="tabpanel" aria-labelledby="menuObjetivo" hidden>
+        <section class="panel">
+          <div class="panel-head"><h2>Carga objetivo</h2><span class="eyebrow">Fuerza neta</span></div>
+          <div class="target-pick-info" id="objetivoSeleccionado" role="status" aria-live="polite"></div>
+          <p class="small-note">Toca o haz clic directamente sobre una carga en el plano para seleccionarla como objetivo. El anillo verde identifica la carga seleccionada; la autofuerza se excluye.</p>
+          <div class="motion-box">
+            <div class="motion-box-title">
+              <strong>Movimiento por fuerza neta</strong>
+              <span class="motion-status" id="estadoMovimiento">Detenido</span>
+            </div>
+            <div class="motion-controls">
+              <div class="field">
+                <label for="masaObjetivo">Masa efectiva (kg)</label>
+                <input id="masaObjetivo" type="number" min="0.000001" step="any" value="0.01" />
+              </div>
+              <button class="btn primary" id="toggleMovimiento" type="button" aria-pressed="false">▶ Iniciar</button>
+            </div>
+            <p class="motion-note">Al iniciar, solo se desplaza la carga objetivo por la fuerza neta calculada; las demás permanecen fijas. La masa determina la aceleración mediante a = F/m. Las cargas pueden acercarse libremente; solo se impide que ocupen exactamente el mismo punto.</p>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>Puntos de prueba</h2><span class="eyebrow">Campo eléctrico</span></div>
+          <div id="listaPuntos" class="probe-list"></div>
+          <p class="small-note">Define P1, P2 y P3 para calcular el campo eléctrico total en cada ubicación.</p>
+        </section>
+      </section>
+
+      <!-- MENÚ 3: magnitudes, componentes y tablas con el desglose numérico. -->
+      <section class="menu-panel" id="panelResultados" role="tabpanel" aria-labelledby="menuResultados" hidden>
+        <section class="results-panel">
+          <div class="results-head">
+            <div><h2>Resultados y desglose</h2><p>Valores calculados en unidades del Sistema Internacional.</p></div>
+            <span class="eyebrow">Coulomb + superposición</span>
+          </div>
+          <div id="avisosResultados" class="notice"></div>
+          <div id="tarjetasResultados" class="result-grid"></div>
+          <div class="result-section">
+            <h3 id="tituloTablaFuerza">Aportes de fuerza sobre la carga objetivo · F = q<sub>objetivo</sub> E<sub>total</sub></h3>
+            <div class="table-wrap" id="tablaFuerza"></div>
+          </div>
+          <div class="result-section">
+            <h3>Campo eléctrico total en los puntos de prueba</h3>
+            <div class="table-wrap" id="tablaCampo"></div>
+          </div>
+        </section>
+        <div class="sidebar-footer">Los resultados se actualizan al modificar cargas, objetivo o puntos de prueba.</div>
+      </section>
+    </aside>
+
+    <!-- A la derecha queda exclusivamente el plano interactivo de cargas. -->
+    <section class="main-column">
+      <section class="workspace">
+        <div class="canvas-toolbar">
+          <div class="canvas-heading"><strong>Plano de cargas</strong><span id="textoModo">Vista unidimensional · eje X</span></div>
+          <div class="canvas-tools">
+            <button class="btn icon-btn" id="zoomMenos" type="button" aria-label="Alejar" title="Alejar">−</button>
+            <span class="zoom-level" id="zoomNivel">70 px/m</span>
+            <button class="btn icon-btn" id="zoomMas" type="button" aria-label="Acercar" title="Acercar">＋</button>
+            <button class="btn" id="restablecerVista" type="button">Restablecer vista</button>
+            <button class="btn" id="toggleAnimacion" type="button" aria-pressed="true">Ⅱ Pausar animación</button>
+          </div>
+        </div>
+        <div class="canvas-wrap" id="contenedorCanvas">
+          <canvas id="plano" aria-label="Plano cartesiano interactivo con cargas eléctricas y vectores"></canvas>
+          <div class="legend" id="leyenda">
+            <div class="legend-item"><span class="legend-dot positive-dot"></span>Carga +</div>
+            <div class="legend-item"><span class="legend-dot negative-dot"></span>Carga −</div>
+            <div class="legend-item"><span class="legend-line"></span>Fuerza neta</div>
+          </div>
+          <div class="canvas-hint">Arrastra las cargas · Arrastra el fondo para mover · Rueda para zoom</div>
+        </div>
+      </section>
+    </section>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
